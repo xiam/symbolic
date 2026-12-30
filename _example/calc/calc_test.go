@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xiam/symbolic/tree"
+	"github.com/xiam/leafkit/tree"
 )
 
 // format writes the tree under n with every operation in parentheses, so a
@@ -176,7 +176,8 @@ func TestSpans(t *testing.T) {
 
 	// The byte offsets of each span cut the source text of its node.
 	texts := map[string]bool{}
-	for n := range tree.Walk(root) {
+	for raw := range tree.Walk(root) {
+		n := raw.(Node)
 		texts[src[n.Span().Start().ByteOffset():n.Span().End().ByteOffset()]] = true
 	}
 	for _, text := range []string{"(1.5 +\n  2) *\n\t-(3 - 4)", "(1.5 +\n  2)", "1.5 +\n  2", "-(3 - 4)", "3 - 4", "1.5"} {

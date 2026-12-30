@@ -3,7 +3,8 @@
 A small arithmetic calculator with its own typed syntax tree. It is the second
 example grammar of `symbolic`, next to the S-expression parser, and it is built
 the same way: rules on [bytescan](https://github.com/xiam/bytescan), one Go
-type per kind of node, and package [`tree`](../../tree) to walk the tree.
+type per kind of node, and [`github.com/xiam/leafkit/tree`](https://github.com/xiam/leafkit)
+to walk the tree.
 
 It reads numbers, `+ - * /`, unary `+` and `-`, and parentheses, with the
 usual precedence: `2 + 3 * 4` is 14, and `1 - 2 - 3` is -4.

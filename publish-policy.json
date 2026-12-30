@@ -1,8 +1,12 @@
 {
-  "blocked_paths": [],
+  "blocked_paths": [
+    "/.gitattributes",
+    "/docs/internal",
+    "/docs/internal/**"
+  ],
   "published_branches": [
     "master"
   ],
   "schema_version": 2,
-  "source_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  "source_hash": "sha256:4473a953c14fc0862bc4407ae42e670deb3a83b239b24ffcdb870ff52f7ce390"
 }

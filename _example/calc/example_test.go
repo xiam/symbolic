@@ -6,7 +6,7 @@ import (
 	"os"
 
 	"github.com/xiam/symbolic/_example/calc"
-	"github.com/xiam/symbolic/tree"
+	"github.com/xiam/leafkit/tree"
 )
 
 func Example() {
@@ -53,8 +53,10 @@ func Example_all() {
 	if err != nil {
 		panic(err)
 	}
-	for n := range tree.All[*calc.Binary](root) {
-		fmt.Println(n.Op, n.Span())
+	for n := range tree.Walk(root) {
+		if b, ok := n.(*calc.Binary); ok {
+			fmt.Println(b.Op, b.Span())
+		}
 	}
 	// Output:
 	// + 1:0>1:9

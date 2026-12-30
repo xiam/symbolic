@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xiam/symbolic/tree"
+	"github.com/xiam/leafkit/tree"
 )
 
 // mustParse parses src or fails the test.
@@ -19,13 +19,21 @@ func mustParse(t *testing.T, src string) Node {
 }
 
 // kinds returns the kind and value of each node, as Dump writes them.
-func kinds(nodes []Node) string {
+func kinds(nodes []tree.Node) string {
 	var s []string
-	for _, n := range nodes {
-		kind, value := describe(n)
+	for _, raw := range nodes {
+		kind, value := describe(raw.(Node))
 		s = append(s, strings.TrimSpace(kind+" "+value))
 	}
 	return strings.Join(s, ", ")
+}
+
+func stepKinds(steps []tree.Step) string {
+	nodes := make([]tree.Node, len(steps))
+	for i, st := range steps {
+		nodes[i] = st.Parent
+	}
+	return kinds(nodes)
 }
 
 func TestWalk(t *testing.T) {
@@ -36,8 +44,22 @@ func TestWalk(t *testing.T) {
 		t.Errorf("Walk: %s, want %s", got, want)
 	}
 
-	if n := len(slices.Collect(tree.Walk[Node](nil))); n != 0 {
-		t.Errorf("Walk(nil) returned %d nodes", n)
+	simple := mustParse(t, "1 + 2")
+	if err := tree.Validate(simple); err != nil {
+		t.Fatalf("tree.Validate: %v", err)
+	}
+	if n := len(slices.Collect(tree.WalkUnique(simple))); n != 3 {
+		t.Errorf("WalkUnique(1 + 2) = %d nodes, want 3", n)
+	}
+
+	other := mustParse(t, "\n3 + 4")
+	if simple.Info().Span.Source == other.Info().Span.Source {
+		t.Errorf("distinct inputs share source ID %q", simple.Info().Span.Source)
+	}
+	for n := range tree.Walk(simple) {
+		if n.Info().Span.Source != simple.Info().Span.Source {
+			t.Errorf("child source ID %q != root %q", n.Info().Span.Source, simple.Info().Span.Source)
+		}
 	}
 }
 
@@ -45,7 +67,7 @@ func TestWalkPath(t *testing.T) {
 	root := mustParse(t, "1 + 2 * 3")
 	var got []string
 	for path, n := range tree.WalkPath(root) {
-		got = append(got, kinds(path)+" / "+kinds([]Node{n}))
+		got = append(got, stepKinds(path)+" / "+kinds([]tree.Node{n}))
 	}
 	want := []string{
 		" / Binary +",
@@ -59,63 +81,24 @@ func TestWalkPath(t *testing.T) {
 	}
 }
 
-// TestWalkPathAliasing checks that an append to a yielded path does not
-// change the path of a later node.
-func TestWalkPathAliasing(t *testing.T) {
-	root := mustParse(t, "(1 + 2) * (3 + 4)")
-	var kept [][]Node
-	for path, n := range tree.WalkPath(root) {
-		_ = append(path, n) // Must not write into the reused path.
-		kept = append(kept, slices.Clone(path))
-	}
-	for path, n := range tree.WalkPath(root) {
-		if len(kept) == 0 || !slices.Equal(kept[0], path) {
-			t.Fatalf("path of %s changed", kinds([]Node{n}))
-		}
-		kept = kept[1:]
-	}
-}
-
-func TestAll(t *testing.T) {
-	root := mustParse(t, "1 + -2 * (3 - 4)")
-
-	var values []float64
-	for n := range tree.All[*Number](root) {
-		values = append(values, n.Value)
-	}
-	if want := []float64{1, 2, 3, 4}; !slices.Equal(values, want) {
-		t.Errorf("All[*Number]: %v, want %v", values, want)
-	}
-
-	var ops []string
-	for n := range tree.All[*Binary](root) {
-		ops = append(ops, n.Op.String())
-	}
-	if want := []string{"+", "*", "-"}; !slices.Equal(ops, want) {
-		t.Errorf("All[*Binary]: %v, want %v", ops, want)
-	}
-}
-
-func TestFind(t *testing.T) {
+func TestFindViaWalk(t *testing.T) {
 	root := mustParse(t, "1 + 2 / 0")
 
-	n, ok := tree.Find(root, func(n Node) bool {
-		b, ok := n.(*Binary)
-		return ok && b.Op == Div
-	})
-	if !ok {
-		t.Fatal("Find: no division")
+	var found *Binary
+	for n := range tree.Walk(root) {
+		if b, ok := n.(*Binary); ok && b.Op == Div {
+			found = b
+			break
+		}
 	}
-	if got := n.Span().String(); got != "1:4>1:9" {
-		t.Errorf("Find: the division has span %s, want 1:4>1:9", got)
+	if found == nil {
+		t.Fatal("Walk: no division")
 	}
-
-	if _, ok := tree.Find(root, func(n Node) bool { _, ok := n.(*Paren); return ok }); ok {
-		t.Error("Find: found a Paren in a tree without one")
+	if got := found.Span().String(); got != "1:4>1:9" {
+		t.Errorf("Walk: the division has span %s, want 1:4>1:9", got)
 	}
 }
 
-// TestEarlyStop checks that a break stops each iterator at once.
 func TestEarlyStop(t *testing.T) {
 	root := mustParse(t, "(1 + 2) * (3 + 4)")
 
@@ -139,21 +122,6 @@ func TestEarlyStop(t *testing.T) {
 	}
 	if count != 3 {
 		t.Errorf("WalkPath: %d nodes after break, want 3", count)
-	}
-
-	count = 0
-	for range tree.All[*Number](root) {
-		count++
-		break
-	}
-	if count != 1 {
-		t.Errorf("All: %d nodes after break, want 1", count)
-	}
-
-	visited := 0
-	tree.Find(root, func(Node) bool { visited++; return visited == 3 })
-	if visited != 3 {
-		t.Errorf("Find visited %d nodes, want 3", visited)
 	}
 
 	// Children of a Binary stop after the first child.
@@ -185,12 +153,6 @@ func TestDeepTree(t *testing.T) {
 	}
 	if maxPath != depth {
 		t.Errorf("WalkPath: longest path %d, want %d", maxPath, depth)
-	}
-	if _, ok := tree.Find(root, func(n Node) bool { _, ok := n.(*Number); return ok }); !ok {
-		t.Error("Find: no number")
-	}
-	if n := len(slices.Collect(tree.All[*Number](root))); n != 1 {
-		t.Errorf("All: %d numbers, want 1", n)
 	}
 	if v, err := Eval(root); err != nil || v != 1 {
 		t.Errorf("Eval = %v, %v, want 1", v, err)

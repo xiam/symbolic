@@ -27,11 +27,14 @@ jobs:
           go vet ./...
           go test -v -race ./...
 
-      # ./... does not match directories under _example/, so the
-      # calculator example is named by its path.
-      - name: Calculator example
+      # ./... does not match directories under _example/, so each
+      # example is named by its path.
+      - name: Examples
         run: |
-          go build ./_example/calc/...
-          go vet ./_example/calc/...
+          go build ./_example/calc/... ./_example/lexer ./_example/parser ./_example/xml_format
+          go vet ./_example/calc/... ./_example/lexer ./_example/parser ./_example/xml_format
           go test -v -race ./_example/calc/...
           go run ./_example/calc/cmd/calc | diff _example/reference/calc/calc.txt -
+          go run ./_example/lexer > /dev/null
+          go run ./_example/parser | diff _example/reference/typed-ast/parser.txt -
+          go run ./_example/xml_format | diff _example/reference/9d7e25c/xml_format.txt -

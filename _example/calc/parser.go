@@ -1,6 +1,8 @@
 package calc
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"slices"
 	"strconv"
@@ -8,12 +10,15 @@ import (
 
 	"github.com/xiam/bytescan"
 	"github.com/xiam/bytescan/cursor"
+	"github.com/xiam/leafkit/tree"
 )
 
 // Parse parses src as one expression and returns its tree. On a syntax error
 // it returns no tree and an *Error with the position.
 func Parse(src string) (Node, error) {
 	sc, cur := newScanner(strings.NewReader(src))
+	sum := sha256.Sum256([]byte(src))
+	sourceID := tree.SourceID("calc:sha256:" + hex.EncodeToString(sum[:]))
 	p := &parser{sc: sc, cur: cur}
 	if err := p.advance(); err != nil {
 		return nil, err
@@ -25,6 +30,18 @@ func Parse(src string) (Node, error) {
 	}
 	if p.tok != nil {
 		return nil, p.unexpected()
+	}
+	for raw := range tree.Walk(x) {
+		switch n := raw.(type) {
+		case *Number:
+			n.src = sourceID
+		case *Paren:
+			n.src = sourceID
+		case *Unary:
+			n.src = sourceID
+		case *Binary:
+			n.src = sourceID
+		}
 	}
 	return x, nil
 }

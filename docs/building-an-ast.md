@@ -1,13 +1,15 @@
 # Building an AST
 
 > How to build a typed abstract syntax tree for a grammar on
-> [bytescan](https://github.com/xiam/bytescan) and package `tree`, in five
-> steps.
+> [bytescan](https://github.com/xiam/bytescan) and
+> [`leafkit/tree`](https://github.com/xiam/leafkit), in five steps.
 
 This repository has two ASTs that follow the same five steps:
 
-- **The S-expression AST**: the rules in [`lexer`](../lexer), the nodes in
-  [`ast`](../ast) and the parser in [`parser`](../parser).
+- **The S-expression AST**: the lexical rules in
+  [`internal/lex/lex.prosa`](../internal/lex/lex.prosa), the nodes in
+  [`ast.go`](../ast.go), and the grammar/parser in
+  [`grammar.prosa`](../grammar.prosa) and [`grammar.go`](../grammar.go).
 - **The calculator**: an arithmetic grammar with numbers, `+ - * /` and
   parentheses, all in one package, [`_example/calc`](../_example/calc).
 
@@ -19,7 +21,7 @@ The five steps:
 1. [The rules](#step-1-the-rules): split the input into tokens.
 2. [The node types](#step-2-the-node-types): one struct type per kind of
    node.
-3. [Children](#step-3-children): each node lists its direct children.
+3. [Info and Child](#step-3-info-and-child): each node exposes its envelope and direct children.
 4. [The parser](#step-4-the-parser): build the tree from the tokens.
 5. [Walking the tree](#step-5-walking-the-tree): package `tree` does it for
    you.
@@ -55,39 +57,23 @@ var rules = []struct {
 The scanner takes the longest match. Whitespace and line breaks are tokens
 too: the parser skips them.
 
-The S-expression rules are in [`lexer/rules.go`](../lexer/rules.go). They
-build their own rules from the `core` package of bytescan, such as
-`core.RuneRun` for a word.
+The S-expression lexical rules are declared in
+[`internal/lex/lex.prosa`](../internal/lex/lex.prosa) and compiled to
+bytescan matchers with Prosa (`internal/lex/lex_gen.go`).
 
 ## Step 2: the node types
 
-Write one struct type for each kind of node, and one interface that all of
-them satisfy. The interface has two methods that every node needs, and one
-unexported method that keeps other packages from adding node types. From
-[`ast/node.go`](../ast/node.go):
-
-```go
-type Node interface {
-	// Span returns the half-open range of the source text of the node.
-	Span() cursor.Span
-
-	// Children returns the direct children of the node, in source order. A
-	// leaf has no children.
-	Children() iter.Seq[Node]
-
-	// node seals the interface: no type outside this package implements
-	// Node.
-	node()
-}
-```
+Write one struct type for each kind of node implementing
+`github.com/xiam/leafkit/tree.Node` (`Info() tree.Envelope` and
+`Child(index int) (tree.Node, bool)`).
 
 A node type holds what the grammar needs, with Go types. An S-expression
-container holds a slice of nodes, from [`ast/node.go`](../ast/node.go):
+container holds a slice of `tree.Node`, from [`ast.go`](../ast.go):
 
 ```go
 type Expr struct {
-	Items []Node
-	Loc   cursor.Span
+	info  tree.Envelope
+	Items []tree.Node
 }
 ```
 
@@ -96,65 +82,67 @@ A calculator operation holds its two operands in named fields, from
 
 ```go
 type Binary struct {
-	Op    Op
-	OpPos cursor.Pos
-	X, Y  Node
-	Loc   cursor.Span
+	Op       Op
+	OpPos    cursor.Pos
+	X, Y     Node
+	Loc      cursor.Span
+	src      tree.SourceID
+	infoOnce sync.Once
+	info     tree.Envelope
 }
 ```
 
 Notes:
 
-- The span field is named `Loc`, because the method `Span` takes the name
-  `Span`.
+- Every node returns a `tree.Envelope` from `Info()` with its `tree.Kind`,
+  byte-range `tree.Span`, and a fresh `tree.ID` from `tree.NewEnvelope`.
 - A span is often not enough. The calculator reports a division by zero at
   the operator, so `Binary` keeps the position of the operator in `OpPos`.
 - A consumer reads a tree with a type switch on the node types. The
   calculator's `Eval` in [`_example/calc/eval.go`](../_example/calc/eval.go)
   is one type switch.
 
-Each node type has three one-line methods. From
-[`_example/calc/node.go`](../_example/calc/node.go):
+## Step 3: Info and Child
+
+`leafkit/tree` walks any type implementing `Info() tree.Envelope` and
+`Child(index int) (tree.Node, bool)`.
+
+A leaf has no children, and a node with a slice indexes into it. From
+[`ast.go`](../ast.go):
 
 ```go
-func (n *Number) Span() cursor.Span { return n.Loc }
-func (n *Paren) Span() cursor.Span  { return n.Loc }
-func (n *Unary) Span() cursor.Span  { return n.Loc }
-func (n *Binary) Span() cursor.Span { return n.Loc }
-```
+func (n *Int) Info() tree.Envelope        { return n.info }
+func (n *Int) Child(int) (tree.Node, bool) { return nil, false }
 
-## Step 3: Children
-
-`Children` returns the direct children of a node as an `iter.Seq`, in source
-order. How you write it depends on the shape of the node.
-
-A leaf has no children, and a node with a slice returns the slice. From
-[`ast/node.go`](../ast/node.go):
-
-```go
-// noChildren is the empty sequence of the children of a leaf.
-func noChildren(func(Node) bool) {}
-
-func (n *Int) Children() iter.Seq[Node]    { return noChildren }
-```
-
-```go
-func (n *Expr) Children() iter.Seq[Node]   { return slices.Values(n.Items) }
-```
-
-A node with fixed fields yields each field. Stop when `yield` returns
-false: then a `break` in the caller's loop stops at once. From
-[`_example/calc/node.go`](../_example/calc/node.go):
-
-```go
-func (n *Binary) Children() iter.Seq[Node] {
-	return func(yield func(Node) bool) {
-		_ = yield(n.X) && yield(n.Y)
+func (n *Expr) Info() tree.Envelope { return n.info }
+func (n *Expr) Child(i int) (tree.Node, bool) {
+	if i < 0 || i >= len(n.Items) {
+		return nil, false
 	}
+	return n.Items[i], true
 }
 ```
 
-`Children` is the only method that package `tree` uses.
+A node with fixed fields maps indices `0, 1, ...` to its fields. From
+[`_example/calc/node.go`](../_example/calc/node.go):
+
+```go
+func (n *Binary) Child(i int) (tree.Node, bool) {
+	switch i {
+	case 0:
+		if n.X != nil {
+			return n.X, true
+		}
+	case 1:
+		if n.Y != nil {
+			return n.Y, true
+		}
+	}
+	return nil, false
+}
+```
+
+`Info` and `Child` are the only methods that `leafkit/tree` uses.
 
 ## Step 4: the parser
 
@@ -188,43 +176,41 @@ precedence. The loop of one level builds a `Binary` from left to right, so
 A bytescan token has a span, so a leaf takes the span of its token, and an
 inner node spans from its first token to its last.
 
-The S-expression parser in [`parser/parser.go`](../parser/parser.go) is a
-different kind of parser: a set of state functions. Each container state
-reads items into the `Items` of its node until the closing bracket. Its spans
-follow the same rule: its lexer keeps the span of each bytescan token, and a
-node spans from the start of its first token to the end of its last.
+The S-expression parser in [`grammar.prosa`](../grammar.prosa) and
+[`grammar.go`](../grammar.go) is generated with Prosa and runs on LeafKit.
+Its spans follow the same rule: each leaf takes its token's byte range, and a
+container spans from its opening bracket to its closing bracket.
 
 Each grammar has its own error type with the position of the error: see
 `*calc.Error` in [`_example/calc/errors.go`](../_example/calc/errors.go) and
-`*parser.Error` in [`parser/errors.go`](../parser/errors.go).
+`*symbolic.SyntaxError` in [`errors.go`](../errors.go).
 
 ## Step 5: walking the tree
 
-Do not write the walk. Package [`tree`](../tree) walks every node type that
-has a method `Children`. Its constraint, from
-[`tree/tree.go`](../tree/tree.go):
+Do not write the walk. [`github.com/xiam/leafkit/tree`](https://github.com/xiam/leafkit)
+walks every node type that implements `tree.Node`:
 
 ```go
-type Node[N any] interface {
-	Children() iter.Seq[N]
+type Node interface {
+	Info() tree.Envelope
+	Child(index int) (tree.Node, bool)
 }
 ```
 
-Both `ast.Node` and `calc.Node` satisfy it. Package `tree` has four
-functions. The first three return an iterator, and a `break` in the loop
-stops the walk:
+Both `symbolic` nodes and `calc.Node` satisfy it. `leafkit/tree` provides
+iterator-based traversals where a `break` stops the walk:
 
 - `tree.Walk(root)`: every node, depth first, parents before children;
-- `tree.WalkPath(root)`: the same nodes, each with the path of its
-  ancestors;
-- `tree.All[T](root)`: the nodes of one type `T`;
-- `tree.Find(root, match)`: the first node that matches.
+- `tree.WalkPath(root)`: the same nodes, each with a borrowed `[]tree.Step`
+  of parent/index steps;
+- `tree.WalkUnique(root)`: visits each node ID at most once.
 
 The calculator prints a tree with `tree.WalkPath`: the length of the path is
 the depth of the node. From [`_example/calc/dump.go`](../_example/calc/dump.go):
 
 ```go
-	for path, n := range tree.WalkPath(root) {
+	for path, raw := range tree.WalkPath(root) {
+		n := raw.(Node)
 		kind, value := describe(n)
 		if value != "" {
 			value = " " + value
@@ -232,33 +218,17 @@ the depth of the node. From [`_example/calc/dump.go`](../_example/calc/dump.go):
 		indent := strings.Repeat("  ", len(path))
 ```
 
-`tree.All` takes the node type that you want, and Go infers the rest from
-the root. From
+To filter by node type or stop at the first match, use a type assertion in a
+`tree.Walk` loop. From
 [`_example/calc/example_test.go`](../_example/calc/example_test.go):
 
 ```go
-	for n := range tree.All[*calc.Binary](root) {
-		fmt.Println(n.Op, n.Span())
+	for n := range tree.Walk(root) {
+		if b, ok := n.(*calc.Binary); ok {
+			fmt.Println(b.Op, b.Span())
+		}
 	}
 ```
 
-A grammar package can also keep its own names for the walk, so that its
-users do not need to know package `tree`. Package `ast` does this with
-one-line functions, from [`ast/walk.go`](../ast/walk.go):
-
-```go
-func All[T Node](root Node) iter.Seq[T] { return tree.All[T](root) }
-```
-
-## What `tree` does not do
-
-Package `tree` only reads a tree. It does not:
-
-- change a tree, or rebuild it with new children;
-- call a visitor interface: you write a `for` loop and a type switch;
-- treat the tree as a graph: it keeps no set of visited nodes. A node that
-  two parents share is visited twice, and a cycle never ends;
-- know spans, errors, kind names or printing: those belong to each grammar.
-
 The package documentation is at
-[pkg.go.dev/github.com/xiam/symbolic/tree](https://pkg.go.dev/github.com/xiam/symbolic/tree).
+[pkg.go.dev/github.com/xiam/leafkit/tree](https://pkg.go.dev/github.com/xiam/leafkit/tree).

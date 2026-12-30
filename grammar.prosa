@@ -1,0 +1,18 @@
+// Declarative symbolic S-expression grammar for LeafKit.
+// Static ByteScan lexical rules live in lex.prosa; host token operands,
+// dropped punctuation, and typed AST builder slots are wired via
+// grammar.bindings.json and grammar.go.
+
+node Int = IntTok
+node Float = FloatTok
+node String = StringTok
+node Symbol = WordTok | SequenceTok
+node Atom = AtomTok
+
+node Expr = LParen ((Int | Float | String | Symbol | Atom | Expr | List | Map)->items)* RParen
+node List = LBracket ((Int | Float | String | Symbol | Atom | Expr | List | Map)->items)* RBracket
+node Map = LBrace ((Int | Float | String | Symbol | Atom | Expr | List | Map)->items)* RBrace
+
+node File = ((Int | Float | String | Symbol | Atom | Expr | List | Map)->items)*
+
+node Rules = File | Expr | List | Map
