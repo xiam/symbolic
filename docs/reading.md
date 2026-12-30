@@ -29,9 +29,11 @@ func main() {
 		if _, hasChild := n.Child(0); hasChild {
 			continue
 		}
+
 		span := n.Info().Span
 		pos := symbolic.PositionAt(src, span.Start)
-		fmt.Printf("%s %s %q\n", pos, n.Info().Kind, string(src[span.Start:span.End]))
+		text := string(src[span.Start:span.End])
+		fmt.Printf("%s %s %q\n", pos, n.Info().Kind, text)
 	}
 }
 ```

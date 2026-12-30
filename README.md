@@ -32,6 +32,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	if err := symbolic.Dump(os.Stdout, file); err != nil {
 		log.Fatal(err)
 	}

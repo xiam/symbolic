@@ -25,6 +25,7 @@ func Dump(w io.Writer, root Node) error {
 		if value != "" {
 			value = " " + value
 		}
+
 		indent := strings.Repeat("  ", len(path))
 		if _, err := fmt.Fprintf(w, "%s%s%s %v\n", indent, kind, value, n.Span()); err != nil {
 			return err

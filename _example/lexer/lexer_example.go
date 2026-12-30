@@ -27,10 +27,12 @@ func main() {
 		if _, hasChild := n.Child(0); hasChild {
 			continue
 		}
+
 		span := n.Info().Span
 		pos := symbolic.PositionAt(src, span.Start)
+		text := string(src[span.Start:span.End])
 		fmt.Printf("node[%d] (kind: %v, line: %d, col: %d)\n\t-> %q\n\n",
-			i, n.Info().Kind, pos.Line, pos.Column, string(src[span.Start:span.End]))
+			i, n.Info().Kind, pos.Line, pos.Column, text)
 		i++
 	}
 }
