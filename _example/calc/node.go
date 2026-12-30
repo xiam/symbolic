@@ -31,13 +31,17 @@ package calc
 
 import (
 	"iter"
+	"sync"
 
 	"github.com/xiam/bytescan/cursor"
+	"github.com/xiam/leafkit/tree"
 )
 
 // Node is a node of a calculator tree. Only the types of this package
 // implement it: Number, Paren, Unary and Binary.
 type Node interface {
+	tree.Node
+
 	// Span returns the half-open range of the source text of the node.
 	Span() cursor.Span
 
@@ -66,31 +70,43 @@ func (op Op) String() string { return string(rune(op)) }
 
 // Number is a number, such as 42 or 3.25.
 type Number struct {
-	Value float64
-	Loc   cursor.Span
+	Value    float64
+	Loc      cursor.Span
+	src      tree.SourceID
+	infoOnce sync.Once
+	info     tree.Envelope
 }
 
 // Paren is an expression in parentheses: ( X ). Loc includes both
 // parentheses.
 type Paren struct {
-	X   Node
-	Loc cursor.Span
+	X        Node
+	Loc      cursor.Span
+	src      tree.SourceID
+	infoOnce sync.Once
+	info     tree.Envelope
 }
 
 // Unary is a unary operation: Op X, such as -3. Op is Add or Sub.
 type Unary struct {
-	Op  Op
-	X   Node
-	Loc cursor.Span
+	Op       Op
+	X        Node
+	Loc      cursor.Span
+	src      tree.SourceID
+	infoOnce sync.Once
+	info     tree.Envelope
 }
 
 // Binary is a binary operation: X Op Y, such as 2 * 3. OpPos is the position
 // of the operator, where Eval reports a division by zero.
 type Binary struct {
-	Op    Op
-	OpPos cursor.Pos
-	X, Y  Node
-	Loc   cursor.Span
+	Op       Op
+	OpPos    cursor.Pos
+	X, Y     Node
+	Loc      cursor.Span
+	src      tree.SourceID
+	infoOnce sync.Once
+	info     tree.Envelope
 }
 
 func (n *Number) Span() cursor.Span { return n.Loc }
@@ -116,6 +132,61 @@ func one(x Node) iter.Seq[Node] {
 	return func(yield func(Node) bool) {
 		yield(x)
 	}
+}
+
+func (n *Number) Info() tree.Envelope {
+	n.infoOnce.Do(func() { n.info = calcEnvelope("calc:number", n.src, n.Loc) })
+	return n.info
+}
+func (n *Paren) Info() tree.Envelope {
+	n.infoOnce.Do(func() { n.info = calcEnvelope("calc:paren", n.src, n.Loc) })
+	return n.info
+}
+func (n *Unary) Info() tree.Envelope {
+	n.infoOnce.Do(func() { n.info = calcEnvelope("calc:unary", n.src, n.Loc) })
+	return n.info
+}
+func (n *Binary) Info() tree.Envelope {
+	n.infoOnce.Do(func() { n.info = calcEnvelope("calc:binary", n.src, n.Loc) })
+	return n.info
+}
+
+func calcEnvelope(kind tree.Kind, src tree.SourceID, loc cursor.Span) tree.Envelope {
+	if src == "" {
+		src = tree.SourceID("calc")
+	}
+	return tree.NewEnvelope(kind, tree.Span{
+		Source: src,
+		Start:  loc.Start().ByteOffset(),
+		End:    loc.End().ByteOffset(),
+	})
+}
+
+func (*Number) Child(int) (tree.Node, bool) { return nil, false }
+func (n *Paren) Child(i int) (tree.Node, bool) {
+	if i == 0 && n.X != nil {
+		return n.X, true
+	}
+	return nil, false
+}
+func (n *Unary) Child(i int) (tree.Node, bool) {
+	if i == 0 && n.X != nil {
+		return n.X, true
+	}
+	return nil, false
+}
+func (n *Binary) Child(i int) (tree.Node, bool) {
+	switch i {
+	case 0:
+		if n.X != nil {
+			return n.X, true
+		}
+	case 1:
+		if n.Y != nil {
+			return n.Y, true
+		}
+	}
+	return nil, false
 }
 
 func (*Number) node() {}

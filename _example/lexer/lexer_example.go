@@ -4,7 +4,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/xiam/symbolic/lexer"
+	"github.com/xiam/leafkit/tree"
+	"github.com/xiam/symbolic"
 )
 
 func main() {
@@ -15,16 +16,21 @@ func main() {
 		)
 	`
 
-	tokens, err := lexer.Tokenize([]byte(input))
+	src := []byte(input)
+	root, err := symbolic.Parse(src)
 	if err != nil {
-		log.Fatal("lexer.Tokenize:", err)
+		log.Fatal("symbolic.Parse:", err)
 	}
 
-	for i, tok := range tokens {
-		line, col := tok.Pos().Line(), tok.Pos().Column()
-		lexeme := tok.Text()
-		tt := tok.Type().String()
-
-		fmt.Printf("token[%d] (type: %v, line: %d, col: %d)\n\t-> %q\n\n", i, tt, line, col, lexeme)
+	i := 0
+	for n := range tree.Walk(root) {
+		if _, hasChild := n.Child(0); hasChild {
+			continue
+		}
+		span := n.Info().Span
+		pos := symbolic.PositionAt(src, span.Start)
+		fmt.Printf("node[%d] (kind: %v, line: %d, col: %d)\n\t-> %q\n\n",
+			i, n.Info().Kind, pos.Line, pos.Column, string(src[span.Start:span.End]))
+		i++
 	}
 }

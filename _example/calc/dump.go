@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/xiam/symbolic/tree"
+	"github.com/xiam/leafkit/tree"
 )
 
 // Dump writes one line per node of the tree under root, for debugging: the
@@ -19,7 +19,8 @@ import (
 //	      Number 1 1:2>1:3
 //	      Number 2 1:6>1:7
 func Dump(w io.Writer, root Node) error {
-	for path, n := range tree.WalkPath(root) {
+	for path, raw := range tree.WalkPath(root) {
+		n := raw.(Node)
 		kind, value := describe(n)
 		if value != "" {
 			value = " " + value

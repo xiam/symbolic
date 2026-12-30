@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xiam/symbolic/tree"
+	"github.com/xiam/leafkit/tree"
 )
 
 // FuzzParse feeds arbitrary text to Parse. Parse must return a tree or an
@@ -65,13 +65,14 @@ func checkSpans(t *testing.T, src string, root Node) {
 		t.Fatalf("the root has the text %q, want the trimmed input", text)
 	}
 
-	for path, n := range tree.WalkPath(root) {
+	for path, raw := range tree.WalkPath(root) {
+		n := raw.(Node)
 		span := n.Span()
 		if span.Start().Compare(span.End()) >= 0 {
 			t.Fatalf("%T: span %v is empty or reversed", n, span)
 		}
 		if len(path) > 0 {
-			parent := path[len(path)-1].Span()
+			parent := path[len(path)-1].Parent.(Node).Span()
 			if span.Start().Compare(parent.Start()) < 0 || span.End().Compare(parent.End()) > 0 {
 				t.Fatalf("%T: span %v is not in the span %v of its parent", n, span, parent)
 			}

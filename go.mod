@@ -3,8 +3,9 @@ module github.com/xiam/symbolic
 go 1.23
 
 require (
-	github.com/stretchr/testify v1.9.0
+	github.com/stretchr/testify v1.11.1
 	github.com/xiam/bytescan v0.7.0
+	github.com/xiam/leafkit v0.2.0
 )
 
 require (

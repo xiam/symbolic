@@ -1,0 +1,140 @@
+{
+  "prefix": "prosa",
+  "operands": {
+    "LParen": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(LParenToken))",
+      "pattern": "p.Kind(LParenToken)"
+    },
+    "RParen": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(RParenToken))",
+      "pattern": "p.Kind(RParenToken)"
+    },
+    "LBracket": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(LBracketToken))",
+      "pattern": "p.Kind(LBracketToken)"
+    },
+    "RBracket": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(RBracketToken))",
+      "pattern": "p.Kind(RBracketToken)"
+    },
+    "LBrace": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(LBraceToken))",
+      "pattern": "p.Kind(LBraceToken)"
+    },
+    "RBrace": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(RBraceToken))",
+      "pattern": "p.Kind(RBraceToken)"
+    },
+    "IntTok": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(IntToken))",
+      "pattern": "p.Kind(IntToken)"
+    },
+    "FloatTok": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(FloatToken))",
+      "pattern": "p.Kind(FloatToken)"
+    },
+    "StringTok": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(StringToken))",
+      "pattern": "p.Kind(StringToken)"
+    },
+    "WordTok": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(WordToken))",
+      "pattern": "p.Kind(WordToken)"
+    },
+    "SequenceTok": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(SequenceToken))",
+      "pattern": "p.Kind(SequenceToken)"
+    },
+    "AtomTok": {
+      "kind": "token",
+      "rule": "p.Tok(p.Kind(AtomToken))",
+      "pattern": "p.Kind(AtomToken)"
+    }
+  },
+  "rules": {
+    "Rules": {},
+    "Int": {
+      "slot": "string(IntKind)",
+      "kind": "IntKind",
+      "exactToken": "IntTok"
+    },
+    "Float": {
+      "slot": "string(FloatKind)",
+      "kind": "FloatKind",
+      "exactToken": "FloatTok"
+    },
+    "String": {
+      "slot": "string(StringKind)",
+      "kind": "StringKind",
+      "exactToken": "StringTok"
+    },
+    "Symbol": {
+      "slot": "string(SymbolKind)",
+      "kind": "SymbolKind"
+    },
+    "Atom": {
+      "slot": "string(AtomKind)",
+      "kind": "AtomKind",
+      "exactToken": "AtomTok"
+    },
+    "Expr": {
+      "slot": "string(ExprKind)",
+      "kind": "ExprKind",
+      "fields": {
+        "items": {
+          "shape": "list"
+        }
+      },
+      "fieldOperands": {
+        "items": ["Int", "Float", "String", "Symbol", "Atom", "Expr", "List", "Map"]
+      }
+    },
+    "List": {
+      "slot": "string(ListKind)",
+      "kind": "ListKind",
+      "fields": {
+        "items": {
+          "shape": "list"
+        }
+      },
+      "fieldOperands": {
+        "items": ["Int", "Float", "String", "Symbol", "Atom", "Expr", "List", "Map"]
+      }
+    },
+    "Map": {
+      "slot": "string(MapKind)",
+      "kind": "MapKind",
+      "fields": {
+        "items": {
+          "shape": "list"
+        }
+      },
+      "fieldOperands": {
+        "items": ["Int", "Float", "String", "Symbol", "Atom", "Expr", "List", "Map"]
+      }
+    },
+    "File": {
+      "slot": "string(FileKind)",
+      "kind": "FileKind",
+      "fields": {
+        "items": {
+          "shape": "list"
+        }
+      },
+      "fieldOperands": {
+        "items": ["Int", "Float", "String", "Symbol", "Atom", "Expr", "List", "Map"]
+      }
+    }
+  }
+}

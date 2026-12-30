@@ -1,0 +1,41 @@
+// Static ByteScan character classes and scanner token rules for symbolic.
+// Generated with `prosa generate-go -lexical-only` (Prosa v0.3.0).
+
+class SpaceChar = " " | "\x0c" | "\t" | "\r" | "\n"
+class NotNewline = ^("\n")
+class WordChar = "a"-"z" | "A"-"Z" | "_"
+class Digit = "0"-"9"
+class Sign = "+" | "-"
+class NotQuote = ^("\"")
+
+// Sequence rules mirror lexer/rules.go: a sequence starts with any rune that
+// starts no other token (or a sign not followed by a digit) and runs until
+// whitespace, newline, double quote, or a bracket.
+class SeqStart = ^(" " | "\x0c" | "\t" | "\r" | "\n" | "a"-"z" | "A"-"Z" | "_" | "0"-"9" | "+" | "-" | "(" | ")" | "[" | "]" | "{" | "}" | "\"" | "#" | ":" | "." | "\\")
+class SeqAfterSign = ^(" " | "\x0c" | "\t" | "\r" | "\n" | "0"-"9" | "\"" | "(" | ")" | "[" | "]" | "{" | "}")
+class SeqCont = ^(" " | "\x0c" | "\t" | "\r" | "\n" | "\"" | "(" | ")" | "[" | "]" | "{" | "}")
+
+token Space = SpaceChar+
+token Comment = "#" NotNewline*
+
+token LParen = "("
+token RParen = ")"
+token LBracket = "["
+token RBracket = "]"
+token LBrace = "{"
+token RBrace = "}"
+
+// String precedes UnterminatedString so equal-length ties prefer valid strings.
+token String = "\"" NotQuote* "\""
+token UnterminatedString = "\"" NotQuote*
+
+token Atom = ":" WordChar+
+token Float = Sign? Digit+ "." Digit+
+token Int = Sign? Digit+
+token Word = WordChar+
+token Sequence = (SeqStart SeqCont*) | (Sign (SeqAfterSign SeqCont*)?)
+
+// Single-rune tokens that are invalid at item position (produce syntax errors).
+token Colon = ":"
+token Dot = "."
+token Backslash = "\\"
