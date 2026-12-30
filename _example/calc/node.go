@@ -1,8 +1,9 @@
 // Package calc is an arithmetic calculator with its own typed abstract
 // syntax tree. It is the second concrete AST of symbolic, next to the
-// S-expression AST of package ast, and it has the same shape: one struct type
-// per kind of node behind a sealed interface and a span on every node. Package
-// tree of symbolic walks its trees, through the method Children:
+// S-expression AST of package symbolic, and it has the same shape: one struct
+// type per kind of node implementing github.com/xiam/leafkit/tree.Node, behind
+// a sealed interface with a span on every node. Package tree of leafkit walks
+// its trees through Info and Child:
 //
 //	for n := range tree.All[*calc.Number](root) { ... }
 //
@@ -100,10 +101,11 @@ type Unary struct {
 // Binary is a binary operation: X Op Y, such as 2 * 3. OpPos is the position
 // of the operator, where Eval reports a division by zero.
 type Binary struct {
-	Op       Op
-	OpPos    cursor.Pos
-	X, Y     Node
-	Loc      cursor.Span
+	Op    Op
+	OpPos cursor.Pos
+	X, Y  Node
+	Loc   cursor.Span
+
 	src      tree.SourceID
 	infoOnce sync.Once
 	info     tree.Envelope
@@ -181,6 +183,7 @@ func (n *Binary) Child(i int) (tree.Node, bool) {
 		if n.X != nil {
 			return n.X, true
 		}
+
 	case 1:
 		if n.Y != nil {
 			return n.Y, true

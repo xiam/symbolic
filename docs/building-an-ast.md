@@ -43,12 +43,15 @@ var rules = []struct {
 	// takes the longer match, so "3.25" is one decimal and not the integer 3.
 	// A sign is not part of a number: "-3" is a unary minus and a number.
 	{tokenNumber, func() bytescan.Rule { return core.Choice(base.Decimal(), base.Integer()) }},
+
 	{tokenPlus, func() bytescan.Rule { return core.Literal("+") }},
 	{tokenMinus, func() bytescan.Rule { return core.Literal("-") }},
 	{tokenStar, func() bytescan.Rule { return core.Literal("*") }},
 	{tokenSlash, func() bytescan.Rule { return core.Literal("/") }},
+
 	{tokenLParen, func() bytescan.Rule { return core.Literal("(") }},
 	{tokenRParen, func() bytescan.Rule { return core.Literal(")") }},
+
 	{tokenSpace, base.Whitespace},
 	{tokenNewline, base.Newline},
 }
@@ -82,10 +85,11 @@ A calculator operation holds its two operands in named fields, from
 
 ```go
 type Binary struct {
-	Op       Op
-	OpPos    cursor.Pos
-	X, Y     Node
-	Loc      cursor.Span
+	Op    Op
+	OpPos cursor.Pos
+	X, Y  Node
+	Loc   cursor.Span
+
 	src      tree.SourceID
 	infoOnce sync.Once
 	info     tree.Envelope
@@ -133,6 +137,7 @@ func (n *Binary) Child(i int) (tree.Node, bool) {
 		if n.X != nil {
 			return n.X, true
 		}
+
 	case 1:
 		if n.Y != nil {
 			return n.Y, true
@@ -160,14 +165,17 @@ precedence. The loop of one level builds a `Binary` from left to right, so
 		if !ok {
 			return x, nil
 		}
+
 		opPos := p.tok.Span().Start()
 		if err := p.advance(); err != nil {
 			return nil, err
 		}
+
 		y, err := operand()
 		if err != nil {
 			return nil, err
 		}
+
 		span := cursor.NewSpan(x.Span().Start(), y.Span().End())
 		x = &Binary{Op: op, OpPos: opPos, X: x, Y: y, Loc: span}
 	}
@@ -215,6 +223,7 @@ the depth of the node. From [`_example/calc/dump.go`](../_example/calc/dump.go):
 		if value != "" {
 			value = " " + value
 		}
+
 		indent := strings.Repeat("  ", len(path))
 ```
 

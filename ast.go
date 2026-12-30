@@ -178,6 +178,7 @@ func Builders() p.Builders[tree.Node] {
 					return nil, &SyntaxError{Span: tok.Span, Kind: tok.Kind, Text: tok.Text, Err: err}
 				}
 				return &Int{info: tree.NewEnvelope(b.Kind, tok.Span), Value: v}, nil
+
 			case FloatKind:
 				tok, _ := b.Tokens.At(0)
 				v, err := strconv.ParseFloat(tok.Text, 64)
@@ -185,6 +186,7 @@ func Builders() p.Builders[tree.Node] {
 					return nil, &SyntaxError{Span: tok.Span, Kind: tok.Kind, Text: tok.Text, Err: err}
 				}
 				return &Float{info: tree.NewEnvelope(b.Kind, tok.Span), Value: v}, nil
+
 			case StringKind:
 				tok, _ := b.Tokens.At(0)
 				raw := tok.Text
@@ -192,20 +194,27 @@ func Builders() p.Builders[tree.Node] {
 					raw = raw[1 : len(raw)-1]
 				}
 				return &String{info: tree.NewEnvelope(b.Kind, tok.Span), Value: raw}, nil
+
 			case SymbolKind:
 				tok, _ := b.Tokens.At(0)
 				return &Symbol{info: tree.NewEnvelope(b.Kind, tok.Span), Name: tok.Text}, nil
+
 			case AtomKind:
 				tok, _ := b.Tokens.At(0)
 				return &Atom{info: tree.NewEnvelope(b.Kind, tok.Span), Name: tok.Text}, nil
+
 			case ExprKind:
 				return &Expr{info: tree.NewEnvelope(b.Kind, containerSpan(b)), Items: extractItems(b.Fields)}, nil
+
 			case ListKind:
 				return &List{info: tree.NewEnvelope(b.Kind, containerSpan(b)), Items: extractItems(b.Fields)}, nil
+
 			case MapKind:
 				return &Map{info: tree.NewEnvelope(b.Kind, containerSpan(b)), Items: extractItems(b.Fields)}, nil
+
 			case FileKind:
 				return &File{info: env, Items: extractItems(b.Fields)}, nil
+
 			default:
 				return nil, fmt.Errorf("symbolic: unknown node kind %q", b.Kind)
 			}

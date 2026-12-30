@@ -31,6 +31,7 @@ func Parse(src string) (Node, error) {
 	if p.tok != nil {
 		return nil, p.unexpected()
 	}
+
 	for raw := range tree.Walk(x) {
 		switch n := raw.(type) {
 		case *Number:
@@ -117,14 +118,17 @@ func (p *parser) binary(operand func() (Node, error), ops ...Op) (Node, error) {
 		if !ok {
 			return x, nil
 		}
+
 		opPos := p.tok.Span().Start()
 		if err := p.advance(); err != nil {
 			return nil, err
 		}
+
 		y, err := operand()
 		if err != nil {
 			return nil, err
 		}
+
 		span := cursor.NewSpan(x.Span().Start(), y.Span().End())
 		x = &Binary{Op: op, OpPos: opPos, X: x, Y: y, Loc: span}
 	}

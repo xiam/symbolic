@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/xiam/symbolic/_example/calc"
 	"github.com/xiam/leafkit/tree"
+	"github.com/xiam/symbolic/_example/calc"
 )
 
 func Example() {

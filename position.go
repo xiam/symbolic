@@ -29,6 +29,7 @@ func PositionAt(src []byte, offset int) Position {
 	if offset > len(s) {
 		offset = len(s)
 	}
+
 	line := 1
 	col := 0
 	for i := 0; i < offset; {

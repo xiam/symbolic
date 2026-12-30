@@ -46,9 +46,11 @@ func (s *replState) feedLine(line string) {
 		s.inString = false
 		line = line[idx+1:]
 	}
+
 	if line == "" {
 		return
 	}
+
 	sc := newScanner(cursor.NewReader(strings.NewReader(line)))
 	for {
 		tok, err := sc.Next()
@@ -121,6 +123,7 @@ func RunREPL(in io.Reader, out io.Writer, opts REPLOptions) error {
 	if contPrompt == "" {
 		contPrompt = "... "
 	}
+
 	evalFn := opts.Eval
 	if evalFn == nil {
 		evalFn = func(w io.Writer, file *File) error {

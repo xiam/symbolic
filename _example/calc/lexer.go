@@ -34,12 +34,15 @@ var rules = []struct {
 	// takes the longer match, so "3.25" is one decimal and not the integer 3.
 	// A sign is not part of a number: "-3" is a unary minus and a number.
 	{tokenNumber, func() bytescan.Rule { return core.Choice(base.Decimal(), base.Integer()) }},
+
 	{tokenPlus, func() bytescan.Rule { return core.Literal("+") }},
 	{tokenMinus, func() bytescan.Rule { return core.Literal("-") }},
 	{tokenStar, func() bytescan.Rule { return core.Literal("*") }},
 	{tokenSlash, func() bytescan.Rule { return core.Literal("/") }},
+
 	{tokenLParen, func() bytescan.Rule { return core.Literal("(") }},
 	{tokenRParen, func() bytescan.Rule { return core.Literal(")") }},
+
 	{tokenSpace, base.Whitespace},
 	{tokenNewline, base.Newline},
 }

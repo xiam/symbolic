@@ -52,6 +52,7 @@ func Parse(in []byte) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	cur := cursor.NewReader(strings.NewReader(string(src)))
 	sc := newScanner(cur)
 	sum := sha256.Sum256(src)
@@ -60,6 +61,7 @@ func Parse(in []byte) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	root, status, err := engine.Start(source, "").Run()
 	if err != nil {
 		return nil, err
@@ -67,6 +69,7 @@ func Parse(in []byte) (*File, error) {
 	if status != p.Done {
 		return nil, fmt.Errorf("symbolic: complete input paused (%v)", status)
 	}
+
 	if diags := Diagnostics(root); len(diags) > 0 {
 		prob := diags[0].Problem()
 		if prob.Found.End {
@@ -82,6 +85,7 @@ func Parse(in []byte) (*File, error) {
 			Text: tok.Text,
 		}
 	}
+
 	file, ok := root.(*File)
 	if !ok {
 		return nil, fmt.Errorf("symbolic: unexpected root type %T", root)
